@@ -1,0 +1,6 @@
+{
+  "name": "EDUVO",
+  "description": "Multi-tenant school management SaaS platform foundation for schools in Ghana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
