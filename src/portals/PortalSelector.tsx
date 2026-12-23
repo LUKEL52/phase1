@@ -78,7 +78,7 @@ export function PortalSelector({ onSelectPortal }: PortalSelectorProps) {
             <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
               Review the responsive layout shells, modular architecture boundaries, and
               reusable interface components prepared for EDUVO. Authentication and live
-              school records remain disabled until PostgreSQL provisioning and Phase 2 sign-off.
+              school records remain disabled until MySQL provisioning and Phase 2 sign-off.
             </p>
           </section>
 
@@ -142,7 +142,7 @@ export function PortalSelector({ onSelectPortal }: PortalSelectorProps) {
               </h2>
               <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
                 Every school-owned table carries a verified school identifier, server-derived
-                tenant context, and Row-Level Security preparation so schools never cross paths.
+                tenant context, and composite foreign keys so schools never cross paths.
               </p>
             </div>
             <div>

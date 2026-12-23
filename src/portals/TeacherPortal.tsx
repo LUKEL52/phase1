@@ -6,10 +6,10 @@ import type { PortalId } from '../shared/types.ts';
 const NAV_ITEMS: PortalNavItem[] = [
   { id: 'overview', label: 'Overview', section: 'Teaching Workspace' },
   { id: 'classes', label: 'My Classes & Subjects', section: 'Teaching Workspace' },
-  { id: 'attendance', label: 'Attendance', section: 'Classroom' },
-  { id: 'assessments', label: 'Assessments & Grading', section: 'Classroom' },
-  { id: 'students', label: 'Student Directory', section: 'Classroom' },
-  { id: 'messages', label: 'Messages & Notices', section: 'Communication' },
+  { id: 'assessments', label: 'Examinations & Score Entry', section: 'Academics' },
+  { id: 'reports', label: 'Report Cards', section: 'Academics' },
+  { id: 'students', label: 'Student Directory', section: 'Academics' },
+  { id: 'messages', label: 'Notices & Exam Updates', section: 'Communication' },
 ];
 
 const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; description: string }> = {
@@ -18,15 +18,15 @@ const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; descripti
     title: 'My Classes & Subjects',
     description: 'View only the classes, streams, and subjects assigned to your verified teaching membership.',
   },
-  attendance: {
-    phase: 'Phase 3',
-    title: 'Attendance',
-    description: 'Daily register capture and absence notes for assigned classes.',
-  },
   assessments: {
     phase: 'Phase 4',
-    title: 'Assessments & Grading',
-    description: 'Continuous assessment entry, examination marks, and terminal remarks before approval.',
+    title: 'Examinations & Score Entry',
+    description: 'Continuous assessment entry, examination marks, and grade submissions before approval.',
+  },
+  reports: {
+    phase: 'Phase 4',
+    title: 'Report Cards',
+    description: 'Enter subject and class teacher remarks for terminal report card preparation.',
   },
   students: {
     phase: 'Phase 3',
@@ -35,8 +35,8 @@ const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; descripti
   },
   messages: {
     phase: 'Phase 6',
-    title: 'Messages & Notices',
-    description: 'Class-level announcements and approved guardian communication threads.',
+    title: 'Notices & Exam Updates',
+    description: 'Class-level announcements, examination schedules, and approved guardian notices.',
   },
 };
 
@@ -63,14 +63,14 @@ export function TeacherPortal({
           <PageHeader
             meta="Portal 03 · Placeholder Layout Shell"
             title="Teacher Portal"
-            description="Focused classroom workspace for assigned classes, attendance tracking, continuous assessment entry, and parent notices."
+            description="Focused classroom workspace for assigned classes, examination score entry, terminal report card remarks, and examination notices."
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Card title="Scoped classroom access">
               <p className="text-sm text-slate-600 leading-relaxed">
-                Teachers only see students, registers, and mark sheets linked to their active
-                class and subject allocations within their school.
+                Teachers only see students, examination schedules, and score sheets linked to their
+                active class and subject allocations within their school.
               </p>
             </Card>
             <Card title="Multi-role friendly">

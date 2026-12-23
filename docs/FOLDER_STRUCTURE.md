@@ -7,6 +7,8 @@
 │   ├── DATABASE_SETUP.md
 │   ├── FOLDER_STRUCTURE.md
 │   └── PHASE_1_CHECKLIST.md
+├── prisma/
+│   └── schema.prisma              # Initial MySQL Prisma schema (identity foundation only)
 ├── public/
 │   └── favicon.svg                # EDUVO vector browser tab icon
 ├── src/
@@ -40,12 +42,14 @@
 │   │   └── apiClient.ts           # Typed REST API client with safe error handling
 │   ├── server/                    # Backend-only Node.js/Express code (never imported by React)
 │   │   ├── config/
-│   │   │   └── env.ts             # Server-side environment loader
+│   │   │   └── env.ts             # Server-side environment loader & DATABASE_URL/CORS validator
+│   │   ├── db/
+│   │   │   └── prisma.ts          # Lazy PrismaClient singleton & MySQL tenant transaction helper
 │   │   ├── middleware/
-│   │   │   ├── errorHandler.ts    # Safe HTTP error responses (no stack/DB leakage)
+│   │   │   ├── errorHandler.ts    # Safe HTTP error responses (400 JSON, no stack/DB leakage)
 │   │   │   ├── requireAuth.ts     # Fail-closed auth & RBAC middleware contracts
 │   │   │   ├── securityHeaders.ts # HTTP security headers & strict CORS allowlist
-│   │   │   └── tenantContext.ts   # Server-authoritative school_id context guard
+│   │   │   └── tenantContext.ts   # Server-authoritative school_id guard (header & query checks)
 │   │   ├── modules/               # Modular monolith boundaries
 │   │   │   ├── audit/index.ts
 │   │   │   ├── auth/index.ts
@@ -55,16 +59,17 @@
 │   │   │   └── domainModules.ts
 │   │   ├── routes/
 │   │   │   ├── architectureRoutes.ts
-│   │   │   └── healthRoutes.ts
+│   │   │   ├── healthRoutes.ts
+│   │   │   └── placeholderRoutes.ts
 │   │   └── app.ts                 # Testable Express app factory
 │   ├── App.tsx                    # Hash-based client portal router
 │   ├── index.css                  # Tailwind CSS v4 tokens and typography setup
 │   └── main.tsx                   # React entry point
 ├── tests/
-│   ├── api.test.ts                # HTTP contract tests for REST endpoints
-│   └── validation.test.ts         # Tests for validation, tenant isolation, RBAC, and storage keys
-├── server.ts                      # Express server mounting /api and Vite middlewares
-├── .env.example                   # Safe environment variable template
+│   ├── api.test.ts                # HTTP contract tests for REST endpoints & error handling
+│   └── validation.test.ts         # Tests for validation, tenant isolation, RBAC, scope, and env rules
+├── server.ts                      # Express server entry point (dev via tsx, prod via dist-server/server.js)
+├── .env.example                   # Safe environment variable template using DATABASE_URL
 ├── package.json
 ├── tsconfig.json
 └── vite.config.ts
@@ -73,6 +78,6 @@
 ## Guidelines for Adding Future Modules (Phase 2+)
 
 1. Create `src/server/modules/<moduleName>/` with separate `routes.ts`, `service.ts`, and `repository.ts` files.
-2. Mount routes inside `src/server/app.ts` behind `requireAuth`, `requireRoles(...)`, and `resolveTenantContext` (for school-owned resources).
-3. Add shared DTOs and runtime validators inside `src/shared/`.
+2. Replace the matching reserved path in `src/server/routes/placeholderRoutes.ts` by mounting the real router inside `src/server/app.ts` behind `requireAuth`, `requireRoles(...)`, and `resolveTenantContext` (for school-owned resources).
+3. Use `withTenantTransaction(req.tenantContext.schoolId, ...)` for school-scoped Prisma queries.
 4. Keep frontend views focused on presentation and call backend endpoints through `src/services/apiClient.ts`.

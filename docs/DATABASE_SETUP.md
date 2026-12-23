@@ -1,83 +1,68 @@
-# Database Setup & Migration Guide (PostgreSQL)
+# Database Setup & Migration Guide (MySQL + Prisma)
 
-## Current Phase 1 Status
+## Strategy
 
-Database provisioning is intentionally **paused awaiting approval**:
+- **Database:** MySQL (InnoDB, recommended MySQL 8.0+)
+- **ORM:** Prisma (`@prisma/client` and `prisma`, both pinned to `6.19.3`)
+- **Schema:** `prisma/schema.prisma`
+- **Connection Variable:** `DATABASE_URL` (server-side only, never committed)
 
-- No database credentials, real student/staff data, or fake persisted records are committed.
-- No ORM or PostgreSQL driver packages (`pg`, `drizzle-orm`, `prisma`) have been installed yet because Cloud SQL provisioning in AI Studio requires your confirmation first.
-
-### Important Note on AI Studio Cloud SQL vs. Local VS Code
-
-- **Inside Google AI Studio:** Managed PostgreSQL is provisioned via Cloud SQL, which integrates with **Drizzle ORM** for managed schema updates.
-- **In Local VS Code / GitHub:** If you develop locally against your own PostgreSQL server and prefer **Prisma**, follow the local Prisma instructions below after cloning the repo.
+Having `DATABASE_URL` present in `.env` marks configuration as present (`databaseConfigured: true`), **not** connected (`databaseConnectionStatus: "not_checked"`). Live connectivity is verified only when running Prisma migrations or queries against a running MySQL server.
 
 ---
 
-## Initial Concept Model (Phase 2)
+## Initial Phase 1 Schema (`prisma/schema.prisma`)
 
-Do not build the entire 14-module schema before Phase 1 approval. Phase 2 introduces only the central identity foundation:
+Phase 1 defines only the central multi-tenant identity foundation:
 
-1. `schools` — Central tenant identity (`id`, `code`, `name`, `region`, `status`, `created_at`, `updated_at`).
-2. `users` — Central user identity (`id`, `email`, `full_name`, `password_hash` or federated UID, `is_platform_active`, `created_at`, `updated_at`). Never store plain-text passwords.
-3. `school_memberships` — Links a `user_id` to a `school_id` (nullable only for platform scope), `scope`, `status`, timestamps.
-4. `role_assignments` — Assigns one or more `role_key` entries to each `membership_id`.
-5. `audit_logs` — Immutable event history for administrative, security, and tenant lifecycle actions.
+1. `schools` (`School`) — Central tenant identity (`id` `CHAR(36)`, `code`, `name`, `region`, `status`, timestamps).
+2. `users` (`User`) — Central user identity (`id` `CHAR(36)`, `email`, `full_name`, `password_hash`, `is_platform_active`, timestamps). Passwords must never be stored in plain text.
+3. `school_memberships` (`SchoolMembership`) — Connects `users` and `schools` (`school_id` nullable only for `PLATFORM` scope), with `@@unique([schoolId, id])` to support composite tenant-scoped foreign keys in InnoDB.
+4. `role_assignments` (`RoleAssignment`) — Assigns one or more `RoleKey` values to a membership.
 
-Every future school-owned table will include `school_id`, composite foreign keys `(school_id, ref_id)`, indexes leading with `school_id`, and PostgreSQL Row-Level Security policies using `current_setting('app.current_school_id', true)`.
+### Important MySQL Multi-Tenancy Notes for Phase 2
+
+1. **No native Row-Level Security (RLS):** Unlike PostgreSQL, MySQL does not provide built-in RLS policies. Multi-tenant isolation MUST be enforced by:
+   - Always resolving `schoolId` from verified active membership on the server (`resolveTenantContext`).
+   - Passing `verifiedSchoolId` explicitly inside every `where` / `data` clause in `withTenantTransaction()`.
+   - Enforcing InnoDB composite foreign keys `(school_id, ref_id)` on all child school-owned tables.
+   - Writing automated cross-tenant isolation tests (School A must never read or mutate School B data).
+2. **NULL uniqueness on `school_memberships`:** MySQL treats `NULL` as distinct in standard `UNIQUE` indexes. For `PLATFORM` memberships (`school_id IS NULL`), enforce single-row uniqueness inside Phase 2 transactional service logic (or add a stored generated column `school_key` coalescing `NULL` to a sentinel value in a SQL migration).
 
 ---
 
-## Option A: Local PostgreSQL Setup (VS Code)
+## Local Setup on Windows 11 (MySQL + Prisma)
 
-1. Install PostgreSQL 15+ locally (or run via Docker):
-   ```bash
-   docker run --name eduvo-pg \
-     -e POSTGRES_USER=eduvo_app \
-     -e POSTGRES_PASSWORD=change_me_locally \
-     -e POSTGRES_DB=eduvo_dev \
-     -p 5432:5432 -d postgres:16
+1. Confirm MySQL is installed and running as a Windows service (check Services or run `mysql --version`).
+2. Create an empty database named `eduvo_dev` with UTF-8 (`utf8mb4`) using **MySQL Workbench** or the `mysql` CLI:
+   ```sql
+   CREATE DATABASE eduvo_dev
+     CHARACTER SET utf8mb4
+     COLLATE utf8mb4_unicode_ci;
    ```
-2. Update `.env` (never commit `.env`):
+3. Copy `.env.example` to `.env` in PowerShell:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+4. Edit `.env` and set `DATABASE_URL` with your **own local** MySQL user, password, host, port, and database name:
    ```env
-   SQL_HOST=localhost
-   SQL_PORT=5432
-   SQL_USER=eduvo_app
-   SQL_PASSWORD=change_me_locally
-   SQL_DB_NAME=eduvo_dev
+   DATABASE_URL=mysql://YOUR_LOCAL_USER:YOUR_LOCAL_PASSWORD@localhost:3306/eduvo_dev
    ```
-3. Verify connectivity:
-   ```bash
-   psql -h localhost -p 5432 -U eduvo_app -d eduvo_dev -c "SELECT version();"
+   Never commit `.env` to GitHub. (If your password contains special URL characters such as `@`, `#`, `/`, or `:`, URL-encode them.)
+5. Validate the Prisma schema and generate the client:
+   ```powershell
+   npm run prisma:validate
+   npm run prisma:generate
    ```
-
-## Option B: Prisma Initialization & Migrations (Local VS Code Workflow)
-
-When you are ready to run Prisma locally in Phase 2:
-
-```bash
-npm install @prisma/client
-npm install -D prisma
-npx prisma init --datasource-provider postgresql
-```
-
-Then configure `DATABASE_URL` in your local `.env` (kept out of Git), define the initial 4–5 identity models in `prisma/schema.prisma`, and run migrations:
-
-```bash
-# Create and apply a development migration
-npx prisma migrate dev --name init_identity_foundation
-
-# Inspect tables safely
-npx prisma studio
-
-# Apply migrations in CI / production
-npx prisma migrate deploy
-```
-
-## Option C: Cloud SQL (PostgreSQL) in AI Studio
-
-Once you approve the **Enable Cloud SQL** prompt in AI Studio:
-
-1. Cloud SQL for PostgreSQL is provisioned automatically for this app.
-2. Runtime connection variables (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`) are injected securely into the environment.
-3. Schema updates and verification run directly through the managed Drizzle schema workflow in Phase 2.
+6. Create and apply the initial migration (when ready for Phase 2 database creation):
+   ```powershell
+   npm run prisma:migrate:dev -- --name init_identity_foundation
+   ```
+7. Inspect your local tables visually:
+   ```powershell
+   npm run prisma:studio
+   ```
+8. In staging/production, apply committed migrations with:
+   ```powershell
+   npm run prisma:migrate:deploy
+   ```

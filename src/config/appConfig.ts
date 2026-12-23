@@ -3,7 +3,7 @@ import type { PortalId } from '../shared/types.ts';
 
 export const APP_CONFIG = {
   brandName: 'EDUVO',
-  tagline: 'School Management Platform for Ghana',
+  tagline: 'Multi-Tenant School Management SaaS',
   phaseLabel: 'Phase 1 · Project Foundation',
   apiBasePath: '/api',
   currencyCode: 'GHS',

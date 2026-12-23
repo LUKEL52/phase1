@@ -1,7 +1,10 @@
 node_modules/
 build/
 dist/
+dist-server/
 coverage/
+var/
+*.tsbuildinfo
 .DS_Store
 *.log
 .env*

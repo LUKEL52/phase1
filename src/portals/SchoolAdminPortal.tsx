@@ -130,8 +130,8 @@ export function SchoolAdminPortal({
             <p className="text-sm text-slate-600 leading-relaxed max-w-3xl">
               No sample student, teacher, or financial figures are displayed in Phase 1. In
               production, every request in this portal resolves its school context exclusively
-              from the authenticated user’s verified membership on the server and enforces
-              PostgreSQL Row-Level Security.
+              from the authenticated user’s verified membership on the server and enforces strict
+              tenant-scoped queries backed by MySQL InnoDB composite foreign keys.
             </p>
           </Card>
         </>

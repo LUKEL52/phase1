@@ -1,8 +1,10 @@
 /**
- * Server-side environment loader.
+ * Server-side environment loader and validator.
  * Keep all private credentials exclusively inside server code.
  * Never import this file into React components or frontend modules.
  */
+
+export type DatabaseConnectionStatus = 'unconfigured' | 'not_checked';
 
 export interface ServerEnvConfig {
   nodeEnv: string;
@@ -10,6 +12,7 @@ export interface ServerEnvConfig {
   appUrl: string;
   corsAllowedOrigin: string | null;
   databaseConfigured: boolean;
+  databaseConnectionStatus: DatabaseConnectionStatus;
   authConfigured: boolean;
   storageProvider: 'local' | 'gcs' | 's3';
   storageLocalDir: string;
@@ -23,6 +26,41 @@ function readOptionalEnv(name: string): string | null {
   return value.trim();
 }
 
+export function isValidMysqlUrl(value: string | null): boolean {
+  if (!value) {
+    return false;
+  }
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'mysql:' &&
+      Boolean(parsed.hostname) &&
+      parsed.pathname.length > 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isDatabaseUrlConfigured(): boolean {
+  return isValidMysqlUrl(readOptionalEnv('DATABASE_URL'));
+}
+
+export function parseAllowedCorsOrigin(raw: string | null): string | null {
+  if (!raw || raw === '*') {
+    return null;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
 export function loadServerEnv(): ServerEnvConfig {
   const portRaw = Number(process.env.PORT ?? '3000');
   const port = Number.isFinite(portRaw) && portRaw > 0 && portRaw <= 65535 ? portRaw : 3000;
@@ -31,20 +69,17 @@ export function loadServerEnv(): ServerEnvConfig {
   const storageProvider: ServerEnvConfig['storageProvider'] =
     storageRaw === 'gcs' || storageRaw === 's3' ? storageRaw : 'local';
 
-  const hasSqlParams = Boolean(
-    readOptionalEnv('SQL_HOST') &&
-      readOptionalEnv('SQL_USER') &&
-      readOptionalEnv('SQL_DB_NAME'),
-  );
-
+  const databaseConfigured = isValidMysqlUrl(readOptionalEnv('DATABASE_URL'));
   const hasAuthSecret = Boolean(readOptionalEnv('SESSION_SIGNING_SECRET'));
 
   return {
     nodeEnv: readOptionalEnv('NODE_ENV') ?? 'development',
     port,
     appUrl: readOptionalEnv('APP_URL') ?? `http://localhost:${port}`,
-    corsAllowedOrigin: readOptionalEnv('CORS_ALLOWED_ORIGIN'),
-    databaseConfigured: hasSqlParams,
+    corsAllowedOrigin: parseAllowedCorsOrigin(readOptionalEnv('CORS_ALLOWED_ORIGIN')),
+    databaseConfigured,
+    // Having DATABASE_URL configured never proves MySQL is running or reachable.
+    databaseConnectionStatus: databaseConfigured ? 'not_checked' : 'unconfigured',
     authConfigured: hasAuthSecret,
     storageProvider,
     storageLocalDir: readOptionalEnv('STORAGE_LOCAL_DIR') ?? './var/uploads',

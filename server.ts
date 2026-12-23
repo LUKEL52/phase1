@@ -10,6 +10,15 @@ import { createApiApp } from './src/server/app.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function resolveClientDistDir(): string {
+  const candidates = [
+    path.resolve(__dirname, 'dist'),
+    path.resolve(__dirname, '../dist'),
+    path.resolve(process.cwd(), 'dist'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(path.resolve(candidate, 'index.html'))) ?? candidates[0];
+}
+
 async function startServer() {
   const env = loadServerEnv();
   const app = createApiApp(env);
@@ -21,7 +30,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = resolveClientDistDir();
     const indexHtml = path.resolve(distDir, 'index.html');
 
     if (fs.existsSync(distDir)) {

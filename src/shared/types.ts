@@ -98,7 +98,10 @@ export interface HealthCheckResponse {
   service: string;
   environment: string;
   phase: 'Phase 1 — Foundation';
+  database: 'mysql';
+  orm: 'prisma';
   databaseConfigured: boolean;
+  databaseConnectionStatus: 'unconfigured' | 'not_checked';
   authConfigured: boolean;
   storageProvider: string;
   timestamp: string;

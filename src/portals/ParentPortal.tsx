@@ -7,9 +7,8 @@ const NAV_ITEMS: PortalNavItem[] = [
   { id: 'overview', label: 'Overview', section: 'Family Workspace' },
   { id: 'children', label: 'My Children', section: 'Family Workspace' },
   { id: 'reports', label: 'Academic Reports', section: 'Academics' },
-  { id: 'attendance', label: 'Attendance Summary', section: 'Academics' },
   { id: 'fees', label: 'Fees & Receipts', section: 'Finance' },
-  { id: 'notices', label: 'School Notices', section: 'Communication' },
+  { id: 'notices', label: 'School & Exam Notices', section: 'Communication' },
 ];
 
 const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; description: string }> = {
@@ -21,12 +20,7 @@ const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; descripti
   reports: {
     phase: 'Phase 4',
     title: 'Academic Reports',
-    description: 'Download approved terminal report cards and view teacher remarks.',
-  },
-  attendance: {
-    phase: 'Phase 3',
-    title: 'Attendance Summary',
-    description: 'Review termly attendance logs and absence notifications for linked wards.',
+    description: 'Download approved terminal report cards and review examination results and teacher remarks.',
   },
   fees: {
     phase: 'Phase 5',
@@ -35,8 +29,8 @@ const PLACEHOLDER_COPY: Record<string, { phase: string; title: string; descripti
   },
   notices: {
     phase: 'Phase 6',
-    title: 'School Notices',
-    description: 'Receive announcements, term dates, and event updates from your child’s school.',
+    title: 'School & Exam Notices',
+    description: 'Receive announcements, examination timetables, term dates, and event updates from your child’s school.',
   },
 };
 
@@ -63,7 +57,7 @@ export function ParentPortal({
           <PageHeader
             meta="Portal 04 · Placeholder Layout Shell"
             title="Parent & Guardian Portal"
-            description="Private family workspace for viewing approved academic progress, attendance updates, official notices, and school fee records."
+            description="Private family workspace for viewing approved terminal report cards, examination notices, official announcements, and school fee records."
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

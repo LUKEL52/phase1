@@ -10,9 +10,9 @@ import type { RequestWithAuth } from './requireAuth.ts';
  *   Never trust a school_id sent via query string, header, or request body
  *   unless it matches an ACTIVE, verified membership belonging to the caller.
  *
- * In Phase 2, PostgreSQL transactions execute:
- *   SELECT set_config('app.current_school_id', $1, true);
- * so Row-Level Security enforces tenant isolation at the database layer as well.
+ * In Phase 2, all tenant-scoped Prisma queries execute inside withTenantTransaction()
+ * using this verified schoolId, backed by MySQL InnoDB composite foreign keys
+ * (because MySQL does not provide native Row-Level Security).
  */
 export function resolveTenantContext(
   req: RequestWithAuth,
@@ -43,7 +43,7 @@ export function resolveTenantContext(
     return;
   }
 
-  // Reject attempts by the browser to spoof a different school via header.
+  // Reject attempts by the browser to spoof or override another school via header or query string.
   const requestedSchoolHeader = req.header('x-school-id');
   if (requestedSchoolHeader && requestedSchoolHeader !== membership.schoolId) {
     next(
@@ -51,6 +51,23 @@ export function resolveTenantContext(
         403,
         'TENANT_MISMATCH',
         'Requested school context does not match your verified membership.',
+      ),
+    );
+    return;
+  }
+
+  const querySchoolId =
+    typeof req.query?.school_id === 'string'
+      ? req.query.school_id
+      : typeof req.query?.schoolId === 'string'
+        ? req.query.schoolId
+        : null;
+  if (querySchoolId && querySchoolId !== membership.schoolId) {
+    next(
+      new HttpError(
+        403,
+        'TENANT_MISMATCH',
+        'Requested school identifier does not match your verified membership.',
       ),
     );
     return;

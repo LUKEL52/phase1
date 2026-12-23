@@ -11,8 +11,9 @@ before(async () => {
     nodeEnv: 'test',
     port: 0,
     appUrl: 'http://localhost',
-    corsAllowedOrigin: null,
+    corsAllowedOrigin: 'http://localhost:3000',
     databaseConfigured: false,
+    databaseConnectionStatus: 'unconfigured',
     authConfigured: false,
     storageProvider: 'local',
     storageLocalDir: './var/uploads',
@@ -36,14 +37,30 @@ after(async () => {
 });
 
 describe('Phase 1 REST API contracts', () => {
-  it('returns safe health status without exposing secrets', async () => {
+  it('returns honest MySQL + Prisma health status without exposing secrets', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(body.status, 'ok');
+    assert.equal(body.service, 'eduvo-api');
+    assert.equal(body.database, 'mysql');
+    assert.equal(body.orm, 'prisma');
     assert.equal(body.databaseConfigured, false);
-    assert.equal('SQL_PASSWORD' in body, false);
+    assert.equal(body.databaseConnectionStatus, 'unconfigured');
+    assert.equal('DATABASE_URL' in body, false);
+  });
+
+  it('echoes CORS header only for the explicit allowed origin', async () => {
+    const allowed = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'http://localhost:3000' },
+    });
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:3000');
+
+    const denied = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(denied.headers.get('access-control-allow-origin'), null);
   });
 
   it('returns all 14 planned architectural modules', async () => {
@@ -60,11 +77,24 @@ describe('Phase 1 REST API contracts', () => {
     assert.equal(body.data.length, 8);
   });
 
-  it('fails closed with 501 on unimplemented Phase 2+ tenant endpoints', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/architecture/schools`);
-    assert.equal(res.status, 501);
+  it('fails closed with 501 on reserved /api/v1 domain endpoints', async () => {
+    for (const path of ['/api/v1/schools', '/api/v1/exams', '/api/v1/fees', '/api/v1/auth/login']) {
+      const res = await fetch(`${baseUrl}${path}`);
+      assert.equal(res.status, 501, `Expected 501 for ${path}`);
+      const body = (await res.json()) as { error: { code: string } };
+      assert.equal(body.error.code, 'NOT_IMPLEMENTED_PHASE_1');
+    }
+  });
+
+  it('returns 400 INVALID_JSON on malformed JSON bodies', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/schools`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(res.status, 400);
     const body = (await res.json()) as { error: { code: string } };
-    assert.equal(body.error.code, 'NOT_IMPLEMENTED_PHASE_1');
+    assert.equal(body.error.code, 'INVALID_JSON');
   });
 
   it('returns 404 JSON for unknown /api routes', async () => {

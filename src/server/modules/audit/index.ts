@@ -1,6 +1,6 @@
 /**
  * Audit logging contract for sensitive administrative, academic, and billing actions.
- * Phase 2 persists immutable audit events into PostgreSQL.
+ * Phase 2 persists immutable audit events into MySQL via Prisma.
  */
 
 export interface AuditEventInput {

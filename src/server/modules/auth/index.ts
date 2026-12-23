@@ -1,7 +1,7 @@
 /**
  * Authentication and password handling architecture boundary.
  * Passwords must NEVER be stored in plain text. Phase 2 wires scrypt/Argon2id
- * hashing or federated identity verification against PostgreSQL user records.
+ * hashing or federated identity verification against MySQL user records via Prisma.
  */
 
 export interface PasswordHasher {

@@ -21,7 +21,7 @@ export interface RequestWithAuth extends Request {
 /**
  * Fail-closed authentication middleware contract.
  * In Phase 2, this verifies the session token or Firebase ID token on the server
- * and populates req.auth from the PostgreSQL database.
+ * and populates req.auth from the MySQL database via Prisma.
  */
 export function requireAuth(req: RequestWithAuth, _res: Response, next: NextFunction) {
   if (!req.auth || !req.auth.userId) {

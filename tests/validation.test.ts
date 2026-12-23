@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { DOMAIN_MODULES, PORTALS, ROLES } from '../src/shared/constants.ts';
 import {
   isValidEmail,
   isValidSchoolCode,
   isValidUuid,
   validateSchoolDraft,
 } from '../src/shared/validation.ts';
+import { isValidMysqlUrl, parseAllowedCorsOrigin } from '../src/server/config/env.ts';
 import { resolveTenantContext } from '../src/server/middleware/tenantContext.ts';
 import type { RequestWithAuth } from '../src/server/middleware/requireAuth.ts';
 import { canAccessPortal, hasRoleInMembership } from '../src/server/modules/rbac/index.ts';
@@ -14,6 +16,36 @@ import type { Response } from 'express';
 
 const SCHOOL_A = '11111111-1111-4111-8111-111111111111';
 const SCHOOL_B = '22222222-2222-4222-8222-222222222222';
+
+describe('Product scope guard', () => {
+  it('contains no attendance references in portals, roles, or module registry', () => {
+    const serialized = JSON.stringify({ PORTALS, ROLES, DOMAIN_MODULES }).toLowerCase();
+    assert.equal(serialized.includes('attendance'), false);
+  });
+
+  it('preserves examination and report card modules in scope', () => {
+    const ids = DOMAIN_MODULES.map((m) => m.id);
+    assert.equal(ids.includes('exams-results'), true);
+    assert.equal(ids.includes('report-cards'), true);
+  });
+});
+
+describe('Server environment validators', () => {
+  it('accepts valid MySQL URLs and rejects invalid schemes', () => {
+    assert.equal(isValidMysqlUrl('mysql://root:secret@localhost:3306/eduvo_dev'), true);
+    assert.equal(isValidMysqlUrl('mysql://eduvo:pass@127.0.0.1:3306/db'), true);
+    assert.equal(isValidMysqlUrl('postgresql://user:pass@localhost:5432/db'), false);
+    assert.equal(isValidMysqlUrl('not-a-url'), false);
+    assert.equal(isValidMysqlUrl(null), false);
+  });
+
+  it('rejects wildcard CORS origins and accepts explicit HTTP/HTTPS origins', () => {
+    assert.equal(parseAllowedCorsOrigin('*'), null);
+    assert.equal(parseAllowedCorsOrigin('https://eduvo.example.com/some/path'), 'https://eduvo.example.com');
+    assert.equal(parseAllowedCorsOrigin('http://localhost:3000'), 'http://localhost:3000');
+    assert.equal(parseAllowedCorsOrigin('ftp://invalid.local'), null);
+  });
+});
 
 describe('Shared input validation', () => {
   it('validates UUIDs, emails, and school codes safely', () => {
@@ -57,13 +89,11 @@ describe('Shared input validation', () => {
 });
 
 describe('Tenant isolation guard', () => {
-  function runGuard(req: Partial<RequestWithAuth>) {
+  function runGuard(req: Partial<RequestWithAuth> & { headers?: Record<string, string> }) {
     let capturedError: unknown = null;
     const mockReq = {
-      header: (name: string) => {
-        const headers = (req as { headers?: Record<string, string> }).headers ?? {};
-        return headers[name.toLowerCase()];
-      },
+      header: (name: string) => (req.headers ?? {})[name.toLowerCase()],
+      query: req.query ?? {},
       auth: req.auth,
     } as RequestWithAuth;
 
@@ -98,7 +128,31 @@ describe('Tenant isolation guard', () => {
           updatedAt: '2026-01-01T00:00:00Z',
         },
       },
-    } as Partial<RequestWithAuth>);
+    });
+
+    assert.equal(error?.statusCode, 403);
+    assert.equal(error?.code, 'TENANT_MISMATCH');
+  });
+
+  it('rejects browser query parameter attempting to override school_id', () => {
+    const { error } = runGuard({
+      query: { school_id: SCHOOL_B },
+      auth: {
+        userId: 'user-1',
+        email: 'staff@example.edu.gh',
+        memberships: [],
+        activeMembership: {
+          id: 'mem-1',
+          userId: 'user-1',
+          schoolId: SCHOOL_A,
+          scope: 'school',
+          roleKeys: ['teacher'],
+          status: 'active',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      },
+    });
 
     assert.equal(error?.statusCode, 403);
     assert.equal(error?.code, 'TENANT_MISMATCH');
@@ -122,7 +176,7 @@ describe('Tenant isolation guard', () => {
           updatedAt: '2026-01-01T00:00:00Z',
         },
       },
-    } as Partial<RequestWithAuth>);
+    });
 
     assert.equal(error, null);
     assert.equal(req.tenantContext?.schoolId, SCHOOL_A);

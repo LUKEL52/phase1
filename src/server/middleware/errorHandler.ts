@@ -44,6 +44,23 @@ export function errorHandler(
     return;
   }
 
+  // Handle malformed JSON request bodies safely without returning 500.
+  if (
+    err instanceof SyntaxError &&
+    typeof (err as { status?: unknown }).status === 'number' &&
+    (err as { status?: number }).status === 400
+  ) {
+    const payload: ApiErrorPayload = {
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Request body must contain valid JSON.',
+        requestId,
+      },
+    };
+    res.status(400).json(payload);
+    return;
+  }
+
   // Never expose raw stack traces or database details in HTTP responses.
   console.error('[EDUVO Server Error]', {
     requestId,

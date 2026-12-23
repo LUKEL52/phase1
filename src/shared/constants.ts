@@ -32,7 +32,7 @@ export const PORTALS: PortalDefinition[] = [
     shortName: 'Teacher',
     audience: 'Teaching Staff',
     description:
-      'Access assigned classes and subjects, record attendance, enter assessments, and communicate with guardians.',
+      'Access assigned classes and subjects, enter examination scores, prepare report card remarks, and view notices.',
     routeHash: '#/teacher',
     defaultRoleKeys: ['teacher'],
   },
@@ -42,7 +42,7 @@ export const PORTALS: PortalDefinition[] = [
     shortName: 'Parent',
     audience: 'Parents & Guardians',
     description:
-      'Follow ward attendance, term report cards, school notices, fee balances, and official payment receipts.',
+      'View term report cards, examination notices, school announcements, fee balances, and official payment receipts.',
     routeHash: '#/parent',
     defaultRoleKeys: ['parent_guardian'],
   },
@@ -65,7 +65,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     order: 2,
     name: 'School & Tenant Management',
     category: 'Core Platform',
-    description: 'Manual Super Admin onboarding, unique school identifiers, tenant lifecycle, and Row-Level Security context.',
+    description: 'Manual Super Admin onboarding, unique school identifiers, tenant lifecycle, and verified server-side tenant context.',
     tenantScoped: false,
     primaryPortals: ['super-admin', 'school-admin'],
     targetPhase: 'Phase 2',
@@ -259,7 +259,7 @@ export const ROLES: RoleDefinition[] = [
     label: 'Teacher',
     scope: 'school',
     primaryPortal: 'teacher',
-    description: 'Records attendance and assessments for assigned classes and subjects only.',
+    description: 'Enters assessments, examination scores, and terminal remarks for assigned classes and subjects only.',
     multiMembershipAllowed: true,
   },
   {
@@ -267,7 +267,7 @@ export const ROLES: RoleDefinition[] = [
     label: 'Parent / Guardian',
     scope: 'school',
     primaryPortal: 'parent',
-    description: 'Views progress, attendance, notices, and fee statements strictly for linked children.',
+    description: 'Views report cards, examination notices, school announcements, and fee statements strictly for linked children.',
     multiMembershipAllowed: true,
   },
 ];
@@ -323,10 +323,17 @@ export const PHASE_1_CHECKLIST: Phase1ChecklistItem[] = [
     notes: 'README, architecture guide, database setup guide, folder guide, and .env.example ready for GitHub.',
   },
   {
-    id: 'postgres-provisioning',
-    title: 'PostgreSQL instance & schema migrations',
+    id: 'prisma-schema',
+    title: 'Prisma + MySQL schema foundation',
+    area: 'Database',
+    state: 'completed',
+    notes: 'Configured prisma/schema.prisma (MySQL) with School, User, SchoolMembership, and RoleAssignment models plus lazy client.',
+  },
+  {
+    id: 'mysql-provisioning',
+    title: 'Local MySQL connection & initial migration',
     area: 'Database',
     state: 'pending_database_approval',
-    notes: 'Awaiting Cloud SQL (PostgreSQL) approval in AI Studio, or local PostgreSQL configuration in VS Code.',
+    notes: 'Awaiting local DATABASE_URL configuration and running prisma migrate dev on MySQL.',
   },
 ];

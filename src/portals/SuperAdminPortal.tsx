@@ -123,7 +123,7 @@ export function SuperAdminPortal({
             row.state === 'completed' ? 'text-brand-700' : 'text-amber-700'
           }`}
         >
-          {row.state === 'completed' ? 'Completed' : 'Pending database approval'}
+          {row.state === 'completed' ? 'Implemented' : 'Awaiting configuration'}
         </span>
       ),
     },
@@ -225,7 +225,7 @@ export function SuperAdminPortal({
 
     setFormErrors({});
     setValidationMessage(
-      `Validation passed for "${result.value?.name}" (${result.value?.code}). School creation activates in Phase 2 after PostgreSQL provisioning.`,
+      `Validation passed for "${result.value?.name}" (${result.value?.code}). School creation activates in Phase 2 after MySQL provisioning.`,
     );
   };
 
@@ -281,12 +281,12 @@ export function SuperAdminPortal({
               <p className="mt-2 text-lg font-semibold text-slate-900">
                 {loading
                   ? '—'
-                  : health?.databaseConfigured
-                    ? 'Configured'
-                    : 'Awaiting setup'}
+                  : health?.databaseConnectionStatus === 'not_checked'
+                    ? 'Env set (unverified)'
+                    : 'Awaiting DATABASE_URL'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {health ? `Storage: ${health.storageProvider}` : 'PostgreSQL target'}
+                {health ? `${health.orm.toUpperCase()} · ${health.database}` : 'Prisma · MySQL'}
               </p>
             </div>
           </div>
@@ -630,7 +630,7 @@ export function SuperAdminPortal({
           <Card padded={false}>
             <EmptyState
               title="School management activates in Phase 2"
-              description="Once PostgreSQL is provisioned and Phase 1 is approved, the Platform Super Admin will create school tenants, assign unique school codes, and invite initial school leadership here."
+              description="Once MySQL is connected and Phase 1 is approved, the Platform Super Admin will create school tenants, assign unique school codes, and invite initial school leadership here."
               action={
                 <Button variant="secondary" size="sm" onClick={() => setActiveNav('ui-kit')}>
                   Preview onboarding form validation
@@ -678,12 +678,12 @@ export function SuperAdminPortal({
           <PageHeader
             meta="Planned · Phase 2"
             title="Audit Logs"
-            description="Immutable record of privileged platform and school-level actions stored in PostgreSQL."
+            description="Immutable record of privileged platform and school-level actions stored in MySQL via Prisma."
           />
           <Card padded={false}>
             <EmptyState
               title="Audit logging storage is not configured yet"
-              description="The server-side AuditLogger contract is ready in src/server/modules/audit. Persistent event logs begin once PostgreSQL migrations are enabled."
+              description="The server-side AuditLogger contract is ready in src/server/modules/audit. Persistent event logs begin once MySQL migrations are enabled."
             />
           </Card>
         </>

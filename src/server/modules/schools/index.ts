@@ -15,9 +15,10 @@ export interface OnboardSchoolCommand {
 }
 
 export const TENANT_ISOLATION_RULES = {
-  singleCentralDatabase: 'PostgreSQL',
+  singleCentralDatabase: 'MySQL',
   tenantColumn: 'school_id',
-  enforceRowLevelSecurity: true,
+  enforceRowLevelSecurity: false,
+  enforceServerQueryScoping: true,
   compositeForeignKeysRequired: true,
   allowFrontendTenantOverride: false,
 } as const;

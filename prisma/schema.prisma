@@ -1,0 +1,117 @@
+// EDUVO — Phase 1 Initial MySQL Database Schema (Prisma)
+//
+// Scope: Central multi-tenant identity foundation ONLY.
+// Do NOT add students, teachers, classes, exams, fees, or SMS tables until Phase 2+
+// is reviewed and approved.
+//
+// Multi-tenancy & security notes (MySQL InnoDB):
+// - Never store plain-text passwords; use passwordHash (scrypt/Argon2id in Phase 2).
+// - MySQL does NOT have native Row-Level Security (RLS). Tenant isolation MUST be
+//   enforced on the server in every repository/service query using verified schoolId,
+//   backed by composite foreign keys (school_id, ref_id) and automated cross-tenant tests.
+// - Standard UNIQUE indexes treat NULL as distinct in MySQL. For PLATFORM memberships
+//   where school_id IS NULL, enforce uniqueness via transactional logic or a generated
+//   key column in the Phase 2 SQL migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SchoolStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum MembershipScope {
+  PLATFORM
+  SCHOOL
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+}
+
+enum RoleKey {
+  PLATFORM_SUPER_ADMIN
+  PROPRIETOR
+  HEADTEACHER
+  ACCOUNTANT
+  SECRETARY
+  ACADEMIC_OFFICER
+  TEACHER
+  PARENT_GUARDIAN
+}
+
+model School {
+  id        String       @id @default(uuid()) @db.Char(36)
+  code      String       @unique @db.VarChar(20)
+  name      String       @db.VarChar(120)
+  region    String       @db.VarChar(80)
+  status    SchoolStatus @default(PENDING_ACTIVATION)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  memberships SchoolMembership[]
+
+  @@index([status])
+  @@map("schools")
+}
+
+model User {
+  id               String   @id @default(uuid()) @db.Char(36)
+  email            String   @unique @db.VarChar(254)
+  fullName         String   @map("full_name") @db.VarChar(150)
+  passwordHash     String?  @map("password_hash") @db.Text
+  isPlatformActive Boolean  @default(true) @map("is_platform_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  memberships SchoolMembership[]
+
+  @@index([isPlatformActive])
+  @@map("users")
+}
+
+model SchoolMembership {
+  id        String           @id @default(uuid()) @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  schoolId  String?          @map("school_id") @db.Char(36)
+  scope     MembershipScope
+  status    MembershipStatus @default(INVITED)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school          School?          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  roleAssignments RoleAssignment[]
+
+  // Note: MySQL treats NULL school_id values as distinct in UNIQUE indexes.
+  // Phase 2 enforces single PLATFORM membership per user via transactional check or generated column.
+  @@unique([userId, schoolId, scope])
+  // Enables composite tenant-scoped foreign keys referencing (school_id, id) in InnoDB.
+  @@unique([schoolId, id])
+  @@index([schoolId, status])
+  @@index([userId, status])
+  @@map("school_memberships")
+}
+
+model RoleAssignment {
+  id           String   @id @default(uuid()) @db.Char(36)
+  membershipId String   @map("membership_id") @db.Char(36)
+  roleKey      RoleKey  @map("role_key")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  membership SchoolMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, roleKey])
+  @@index([roleKey])
+  @@map("role_assignments")
+}

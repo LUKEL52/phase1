@@ -16,7 +16,12 @@ export function createSecurityMiddleware(env: ServerEnvConfig) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
     const origin = req.header('origin');
-    if (origin && env.corsAllowedOrigin && origin === env.corsAllowedOrigin) {
+    if (
+      origin &&
+      env.corsAllowedOrigin &&
+      env.corsAllowedOrigin !== '*' &&
+      origin === env.corsAllowedOrigin
+    ) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
