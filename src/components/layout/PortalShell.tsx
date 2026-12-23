@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Menu, X } from 'lucide-react';
+import { ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import type { PortalId } from '../../shared/types.ts';
 import { APP_CONFIG } from '../../config/appConfig.ts';
+import { useAuth } from '../../context/AuthContext.tsx';
 import { EduvoLogo } from '../ui/EduvoLogo.tsx';
 
 export interface PortalNavItem {
@@ -34,8 +35,20 @@ export function PortalShell({
   children,
 }: PortalShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [switchingMembership, setSwitchingMembership] = useState(false);
+  const { session, bootstrapStatus, openAuthModal, switchMembership, logout } = useAuth();
 
   const activeItem = navItems.find((item) => item.id === activeNavId) ?? navItems[0];
+  const activeMemberships = session?.memberships.filter((m) => m.status === 'active') ?? [];
+
+  const handleSwitchMembership = async (membershipId: string) => {
+    setSwitchingMembership(true);
+    try {
+      await switchMembership(membershipId);
+    } finally {
+      setSwitchingMembership(false);
+    }
+  };
 
   const groupedSections = navItems.reduce<Array<{ heading: string; items: PortalNavItem[] }>>(
     (groups, item) => {
@@ -78,9 +91,19 @@ export function PortalShell({
       </div>
 
       <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
-        <p className="text-xs font-medium text-slate-500">Active portal shell</p>
-        <p className="mt-0.5 text-sm font-semibold text-slate-900 truncate">{portalName}</p>
-        <p className="mt-0.5 text-xs text-slate-500 truncate">{roleContextLabel}</p>
+        <p className="text-xs font-medium text-slate-500">
+          {session ? 'Signed-in context' : 'Portal workspace'}
+        </p>
+        <p className="mt-0.5 text-sm font-semibold text-slate-900 truncate">
+          {session?.activeMembership?.schoolName
+            ? session.activeMembership.schoolName
+            : portalName}
+        </p>
+        <p className="mt-0.5 text-xs text-slate-500 truncate">
+          {session
+            ? `${session.user.fullName} · ${session.activeMembership?.roleKeys.join(', ') ?? 'No active role'}`
+            : roleContextLabel}
+        </p>
       </div>
 
       <nav
@@ -208,14 +231,45 @@ export function PortalShell({
             </nav>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {headerAction ?? (
+          <div className="flex items-center gap-2.5 shrink-0">
+            {headerAction}
+            {session ? (
+              <>
+                {activeMemberships.length > 1 && (
+                  <select
+                    aria-label="Switch active membership"
+                    value={session.activeMembership?.id ?? ''}
+                    disabled={switchingMembership}
+                    onChange={(event) => void handleSwitchMembership(event.target.value)}
+                    className="hidden sm:block h-9 max-w-[200px] rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:opacity-60"
+                  >
+                    {activeMemberships.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.scope === 'platform'
+                          ? 'Platform Super Admin'
+                          : `${m.schoolName ?? m.schoolCode ?? 'School'} (${m.roleKeys[0] ?? 'member'})`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[36px]"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign out</span>
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={() => onSwitchPortal('selector')}
-                className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[36px]"
+                onClick={() =>
+                  openAuthModal(bootstrapStatus?.bootstrapAvailable ? 'bootstrap' : 'login')
+                }
+                className="rounded-md bg-brand-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-brand-800 whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[36px]"
               >
-                All portals
+                {bootstrapStatus?.bootstrapAvailable ? 'Initial setup' : 'Sign in'}
               </button>
             )}
           </div>

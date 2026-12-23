@@ -16,6 +16,9 @@ export interface ServerEnvConfig {
   authConfigured: boolean;
   storageProvider: 'local' | 'gcs' | 's3';
   storageLocalDir: string;
+  smsProvider?: string | null;
+  smsConfigured?: boolean;
+  smsSenderId?: string | null;
 }
 
 function readOptionalEnv(name: string): string | null {
@@ -71,6 +74,9 @@ export function loadServerEnv(): ServerEnvConfig {
 
   const databaseConfigured = isValidMysqlUrl(readOptionalEnv('DATABASE_URL'));
   const hasAuthSecret = Boolean(readOptionalEnv('SESSION_SIGNING_SECRET'));
+  const smsProvider = readOptionalEnv('SMS_PROVIDER');
+  const hasSmsKey = Boolean(readOptionalEnv('SMS_API_KEY'));
+  const smsSenderId = readOptionalEnv('SMS_SENDER_ID');
 
   return {
     nodeEnv: readOptionalEnv('NODE_ENV') ?? 'development',
@@ -83,5 +89,8 @@ export function loadServerEnv(): ServerEnvConfig {
     authConfigured: hasAuthSecret,
     storageProvider,
     storageLocalDir: readOptionalEnv('STORAGE_LOCAL_DIR') ?? './var/uploads',
+    smsProvider,
+    smsConfigured: Boolean(smsProvider && hasSmsKey),
+    smsSenderId,
   };
 }

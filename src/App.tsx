@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PortalId } from './shared/types.ts';
+import { AuthProvider } from './context/AuthContext.tsx';
+import { AuthModal } from './components/auth/AuthModal.tsx';
 import { PortalSelector } from './portals/PortalSelector.tsx';
 import { SuperAdminPortal } from './portals/SuperAdminPortal.tsx';
 import { SchoolAdminPortal } from './portals/SchoolAdminPortal.tsx';
@@ -38,7 +40,7 @@ function viewToHash(view: RouteView): string {
   }
 }
 
-export default function App() {
+function AppContent() {
   const [view, setView] = useState<RouteView>(() => parseHashToView(window.location.hash));
 
   useEffect(() => {
@@ -70,4 +72,13 @@ export default function App() {
     default:
       return <PortalSelector onSelectPortal={navigate} />;
   }
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+      <AuthModal />
+    </AuthProvider>
+  );
 }

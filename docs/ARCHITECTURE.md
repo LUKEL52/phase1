@@ -4,71 +4,59 @@
 
 EDUVO is structured as a **modular monolith** rather than disconnected microservices. One Express + TypeScript backend and one React + TypeScript frontend share clean domain contracts (`src/shared/`), while each business domain owns an isolated boundary under `src/server/modules/`.
 
-### Planned Domain Modules (14)
+### Domain Modules (14)
 
-1. Authentication & User Management (`auth`) — **Prepared architecturally**
-2. School & Tenant Management (`schools`) — **Prepared architecturally**
-3. Role & Permission Management (`rbac`) — **Prepared architecturally**
-4. Student Management (Phase 3) — **Not yet implemented**
-5. Teacher Management (Phase 3) — **Not yet implemented**
-6. Parent & Guardian Management (Phase 3) — **Not yet implemented**
-7. Class & Subject Management (Phase 3) — **Not yet implemented**
-8. Examination & Result Management (Phase 4) — **Not yet implemented**
-9. Report Card Generation (Phase 4) — **Not yet implemented**
-10. Fee & Payment Management (Phase 5) — **Not yet implemented**
-11. Subscription Management (Phase 5) — **Not yet implemented**
-12. Communication & Notifications (Phase 6) — **Not yet implemented**
-13. SMS Usage Tracking & Billing (Phase 6) — **Not yet implemented**
-14. Certificates & Academic Awards (Phase 6) — **Not yet implemented**
-
-Attendance tracking is explicitly **outside** the agreed initial product scope.
+1. Authentication & User Management (`auth`) — **Implemented (Phase 2)**
+2. School & Tenant Management (`schools`) — **Implemented (Phase 2)**
+3. Role & Permission Management (`rbac`) — **Implemented (Phase 2)**
+4. Student Management (`people`) — **Implemented (Phase 3)**
+5. Teacher Management (`people`) — **Implemented (Phase 3)**
+6. Parent & Guardian Management (`people`) — **Implemented (Phase 3)**
+7. Class & Subject Management (`academics`) — **Implemented (Phase 3)**
+8. Examination & Result Management (`exams`) — **Implemented (Phase 4)**
+9. Report Card Generation (`exams`) — **Implemented (Phase 4)**
+10. Fee & Payment Management (`finance`) — **Implemented (Phase 5)**
+11. Subscription Management (`subscriptions`) — **Implemented (Phase 5)**
+12. Communication & Notifications (`communications`) — **Implemented (Phase 6)**
+13. SMS Usage Tracking & Billing (`sms`) — **Implemented (Phase 6)**
+14. Certificates & Academic Awards (`certificates`) — **Implemented (Phase 6)**
 
 ## 2. Database & ORM Strategy
 
-- **Database:** MySQL (InnoDB, single central database for all schools in the initial architecture).
-- **ORM:** Prisma (`@prisma/client` runtime dependency + `prisma` development dependency, pinned to matching `6.19.3` versions).
-- **Schema location:** `prisma/schema.prisma` (Phase 1 central identity foundation only: `School`, `User`, `SchoolMembership`, `RoleAssignment`, using `@db.Char(36)` UUID identifiers).
-- **Lazy client:** `src/server/db/prisma.ts` avoids opening a database connection during server startup. Setting `DATABASE_URL` does **not** prove MySQL is reachable.
+- **Database:** MySQL (InnoDB, single central database for all schools).
+- **ORM:** Prisma (`@prisma/client` runtime dependency + `prisma` development dependency, pinned to `6.19.3`).
+- **Schema location:** `prisma/schema.prisma` (30 models across Phases 2–6 using `@db.Char(36)` UUID identifiers and composite tenant-scoped InnoDB foreign keys).
+- **Lazy client:** `src/server/db/prisma.ts` avoids opening a database connection during server startup. Without `DATABASE_URL`, database-backed routes return `503 DATABASE_NOT_CONFIGURED`.
 
-## 3. Multi-Tenant Isolation Strategy (MySQL)
+## 3. Authentication & Session Design (Phase 2)
 
-MySQL does **not** provide native Row-Level Security (RLS). Therefore, tenant isolation relies on strict defense across the application and schema layers:
+- **Password hashing:** `scrypt` with random salt and constant-time comparison (`crypto.timingSafeEqual`).
+- **Sessions:** Opaque random tokens generated per sign-in. Only the SHA-256 hash is persisted in the MySQL `sessions` table with expiry and revocation tracking.
+- **Browser token handling:** The React frontend holds the Bearer token strictly in memory (`AuthContext`) and never writes credentials or tokens to `localStorage` or `sessionStorage`.
+- **First-run setup:** One-time `POST /api/v1/auth/bootstrap-admin` creates the initial `platform_super_admin` and locks permanently (`409 BOOTSTRAP_LOCKED`).
+
+## 4. Multi-Tenant Isolation Strategy (MySQL)
+
+MySQL does **not** provide native Row-Level Security (RLS). Tenant isolation relies on strict enforcement across schema, middleware, and repositories:
 
 1. **Tenant Column (`school_id`):** Every school-owned record carries a non-null `school_id` referencing `schools(id)`.
-2. **Composite Foreign Keys (InnoDB):** Cross-table relationships within a school include `school_id` in unique/foreign-key constraints (e.g., `@@unique([schoolId, id])` on `school_memberships`) so records belonging to School A can never reference records belonging to School B.
-3. **Server-Authoritative Context:** `src/server/middleware/tenantContext.ts` resolves the active `schoolId` strictly from the caller's verified active membership. If the browser sends a mismatched `x-school-id` header or `school_id`/`schoolId` query parameter, the request fails closed with HTTP `403 TENANT_MISMATCH`.
-4. **Mandatory Query Scoping & Cross-Tenant Tests:** All tenant-scoped Prisma operations run through `withTenantTransaction()` in `src/server/db/prisma.ts`, explicitly passing `verifiedSchoolId` into every `where` and `data` clause, and Phase 2+ repositories will include automated cross-tenant isolation tests.
+2. **Unique Platform/School Membership Constraint:** `SchoolMembership.tenantKey` stores `'__PLATFORM__'` for platform scope and `schoolId` for school scope so `@@unique([userId, tenantKey, scope])` prevents duplicates in MySQL InnoDB even when `school_id IS NULL`.
+3. **Composite Foreign Keys (InnoDB):** Every cross-table relationship within a school references `(school_id, ref_id)` backed by `@@unique([schoolId, id])` on the parent table, preventing accidental cross-tenant links at the database level.
+4. **Server-Authoritative Context:** `src/server/middleware/tenantContext.ts` resolves the active `schoolId` strictly from the authenticated user's verified active membership and rejects mismatched `x-school-id` headers or `school_id`/`schoolId` query params with `403 TENANT_MISMATCH`.
+5. **Mandatory Query Scoping & Cross-Tenant Tests:** Tenant-scoped Prisma operations execute inside `withTenantTransaction()`, verified by automated cross-tenant tests in `tests/phase2.test.ts`, `tests/phases3to5.test.ts`, and `tests/phase6.test.ts`.
+6. **Parent Ward & Audience Isolation:** Guardian self-service endpoints (`/parents/my-children`, `/fees/my-invoices`, `/report-cards/student/:studentId/term/:termId`, `/certificates/my-certificates`) verify an active link in `student_guardian_links` within the same school. Parents receive only `published` examination scores, `issued` certificates, and published `all`/`parents`/ward-class notices. Teachers receive only published `all`/`teachers` notices.
 
-## 4. Identity & Multi-Membership RBAC
+## 5. Multi-Membership RBAC
 
-One central user identity can hold multiple active memberships:
+One central user identity can hold multiple active memberships (for example, `teacher` in School A and `parent_guardian` in School B) and switch between them via `POST /api/v1/auth/switch-membership`.
 
-- A user can be a `teacher` in School A and a `parent_guardian` in School B.
-- A user can hold multiple approved roles within a single school (for example, `teacher` and `academic_officer`).
-- `platform_super_admin` uses `scope: 'platform'` and `schoolId: null`.
+Granular permission keys and the 8-role matrix live in `src/shared/permissions.ts` and are enforced on every protected route via `requirePermission(...)`.
 
-Supported roles:
-
-1. `platform_super_admin` — Platform Super Admin
-2. `proprietor` — Proprietor / School Owner
-3. `headteacher` — Headteacher
-4. `accountant` — Accountant
-5. `secretary` — Secretary
-6. `academic_officer` — Academic Officer
-7. `teacher` — Teacher (assigned classes/subjects, examination score entry, terminal remarks)
-8. `parent_guardian` — Parent / Guardian (linked children, report cards, examination notices, announcements, fee statements)
-
-## 5. File Storage & Audit Abstractions
-
-- **Photo Storage (`src/server/modules/storage/index.ts`):** Provider-agnostic `PhotoStorageAdapter` (`local` | `gcs` | `s3`) with `buildTenantPhotoKey()` prefixing student and teacher photos under `schools/{schoolId}/{ownerType}s/{ownerId}.{ext}`.
-- **Audit Logging (`src/server/modules/audit/index.ts`):** `AuditLogger` interface prepared for immutable MySQL event storage via Prisma in Phase 2. Phase 1 intentionally throws instead of faking persisted audit logs.
-
-## 6. Security Baseline
+## 6. Security Baseline & External Adapters
 
 - Secrets live strictly in server-side `process.env` (never prefixed with `VITE_`).
 - `DATABASE_URL` (`mysql://`) and `CORS_ALLOWED_ORIGIN` are validated on the server; wildcard CORS (`*`) is rejected.
 - HTTP security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Request-Id`) are enabled.
-- Malformed JSON requests return HTTP `400 INVALID_JSON`.
-- Unexpected errors return sanitized HTTP `500 INTERNAL_ERROR` responses without leaking stack traces or database details.
-- Reserved Phase 2+ routes under `/api/v1/*` fail closed with HTTP `501 NOT_IMPLEMENTED_PHASE_1`.
-- Passwords must never be stored in plain text.
+- Malformed JSON requests return `400 INVALID_JSON`; unexpected errors return sanitized `500 INTERNAL_ERROR` payloads without stack traces or database details.
+- **SMS gateway adapter:** Reads `SMS_PROVIDER`, `SMS_API_KEY`, and `SMS_SENDER_ID` strictly on the server (never exposed in API responses). When unset, SMS dispatch atomically deducts wallet credits and honestly logs `queued_no_gateway` (`providerName: "unconfigured"`) rather than claiming live delivery.
+- **No unimplemented placeholder routes remain:** All 14 domain modules are implemented and enforce authentication and RBAC.

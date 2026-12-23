@@ -4,37 +4,63 @@
 
 - **Database:** MySQL (InnoDB, recommended MySQL 8.0+)
 - **ORM:** Prisma (`@prisma/client` and `prisma`, both pinned to `6.19.3`)
-- **Schema:** `prisma/schema.prisma`
+- **Schema:** `prisma/schema.prisma` (30 models across Phases 2–6)
 - **Connection Variable:** `DATABASE_URL` (server-side only, never committed)
 
-Having `DATABASE_URL` present in `.env` marks configuration as present (`databaseConfigured: true`), **not** connected (`databaseConnectionStatus: "not_checked"`). Live connectivity is verified only when running Prisma migrations or queries against a running MySQL server.
+Having `DATABASE_URL` present in `.env` marks configuration as present (`databaseConfigured: true`), **not** connected (`databaseConnectionStatus: "not_checked"`). Live connectivity is verified only when running Prisma migrations or queries against a running MySQL server. When `DATABASE_URL` is unset, EDUVO returns an honest `503 DATABASE_NOT_CONFIGURED` on database-backed endpoints.
 
 ---
 
-## Initial Phase 1 Schema (`prisma/schema.prisma`)
+## Schema Overview (30 Models)
 
-Phase 1 defines only the central multi-tenant identity foundation:
-
-1. `schools` (`School`) — Central tenant identity (`id` `CHAR(36)`, `code`, `name`, `region`, `status`, timestamps).
-2. `users` (`User`) — Central user identity (`id` `CHAR(36)`, `email`, `full_name`, `password_hash`, `is_platform_active`, timestamps). Passwords must never be stored in plain text.
-3. `school_memberships` (`SchoolMembership`) — Connects `users` and `schools` (`school_id` nullable only for `PLATFORM` scope), with `@@unique([schoolId, id])` to support composite tenant-scoped foreign keys in InnoDB.
+### Phase 2 — Core Identity, Tenancy & Audit
+1. `schools` (`School`) — Central tenant identity (`id` `CHAR(36)`, `code`, `name`, `region`, `contact_email`, `phone`, `address`, `status`, timestamps).
+2. `users` (`User`) — Central user identity with salted `scrypt` `password_hash`.
+3. `school_memberships` (`SchoolMembership`) — Connects `users` and `schools` (`tenant_key` solves MySQL NULL uniqueness for platform scope).
 4. `role_assignments` (`RoleAssignment`) — Assigns one or more `RoleKey` values to a membership.
+5. `sessions` (`Session`) — Stores only SHA-256 `token_hash`, `active_membership_id`, expiry, and revocation.
+6. `audit_logs` (`AuditLog`) — Immutable audit records for privileged platform and tenant actions.
 
-### Important MySQL Multi-Tenancy Notes for Phase 2
+### Phase 3 — People & Academics
+7. `academic_years` (`AcademicYear`) — School-scoped academic year ranges.
+8. `academic_terms` (`AcademicTerm`) — Ghana 3-term calendar (`term_1`, `term_2`, `term_3`) linked by `(school_id, academic_year_id)`.
+9. `school_classes` (`SchoolClass`) — Class levels and streams.
+10. `subjects` (`Subject`) — Core and elective subject catalog.
+11. `teacher_profiles` (`TeacherProfile`) — Staff rosters, qualifications, optional `user_id`, and tenant-scoped photo object key.
+12. `class_subject_assignments` (`ClassSubjectAssignment`) — Verifies teacher authorization for class + subject score entry.
+13. `students` (`Student`) — Admissions, class assignment, and tenant-scoped photo object key.
+14. `guardians` (`Guardian`) — Parent/guardian contact records and optional `user_id`.
+15. `student_guardian_links` (`StudentGuardianLink`) — Verified ward links scoped by `school_id`.
 
-1. **No native Row-Level Security (RLS):** Unlike PostgreSQL, MySQL does not provide built-in RLS policies. Multi-tenant isolation MUST be enforced by:
-   - Always resolving `schoolId` from verified active membership on the server (`resolveTenantContext`).
-   - Passing `verifiedSchoolId` explicitly inside every `where` / `data` clause in `withTenantTransaction()`.
-   - Enforcing InnoDB composite foreign keys `(school_id, ref_id)` on all child school-owned tables.
-   - Writing automated cross-tenant isolation tests (School A must never read or mutate School B data).
-2. **NULL uniqueness on `school_memberships`:** MySQL treats `NULL` as distinct in standard `UNIQUE` indexes. For `PLATFORM` memberships (`school_id IS NULL`), enforce single-row uniqueness inside Phase 2 transactional service logic (or add a stored generated column `school_key` coalescing `NULL` to a sentinel value in a SQL migration).
+### Phase 4 — Examinations, Results & Report Cards
+16. `grading_scale_bands` (`GradingScaleBand`) — Custom or default Ghana (`1`–`9`) grading bands.
+17. `exams` (`Exam`) — Assessment definitions with CA/Exam max weights and lifecycle (`draft`, `open`, `closed`, `published`).
+18. `exam_scores` (`ExamScore`) — Server-calculated totals, grade labels, and remarks per student/exam.
+19. `report_card_remarks` (`ReportCardRemark`) — Class teacher, headteacher, and next-term-begins entries.
+
+### Phase 5 — Fees, Payments (GHS) & SaaS Subscriptions
+20. `fee_items` (`FeeItem`) — Mandatory/optional term fees in GHS (`DECIMAL(12,2)`).
+21. `student_fee_invoices` (`StudentFeeInvoice`) — Generated term invoices with unique `invoice_number`, paid amount, and status.
+22. `fee_payments` (`FeePayment`) — Official receipts (`RCP-YYYY-XXXXXX`) with non-destructive reversal columns (`reversed_at`, `reversal_reason`).
+23. `subscription_plans` (`SubscriptionPlan`) — Platform SaaS plan catalog.
+24. `school_subscriptions` (`SchoolSubscription`) — School subscription assignments and status.
+
+### Phase 6 — Communications, SMS Billing & Certificates
+25. `notices` (`Notice`) — School-wide, role, and class-targeted notices/announcements (`draft`, `published`, `archived`).
+26. `sms_wallets` (`SmsWallet`) — Per-school SMS credit balance, `sender_id`, and `unit_cost_ghs`.
+27. `sms_transactions` (`SmsTransaction`) — Immutable ledger of top-ups and metered SMS deductions.
+28. `sms_dispatch_logs` (`SmsDispatchLog`) — SMS dispatch history (`queued_no_gateway` when gateway env vars are unset).
+29. `award_definitions` (`AwardDefinition`) — School-scoped academic, leadership, and conduct award definitions.
+30. `student_certificates` (`StudentCertificate`) — Verifiable certificates (`CERT-YYYY-XXXXXX`) with non-destructive revocation.
+
+*(6 Phase 2 + 9 Phase 3 + 4 Phase 4 + 5 Phase 5 + 6 Phase 6 = 30 tables in total; run `npm run prisma:studio` after migration to inspect every table.)*
 
 ---
 
 ## Local Setup on Windows 11 (MySQL + Prisma)
 
-1. Confirm MySQL is installed and running as a Windows service (check Services or run `mysql --version`).
-2. Create an empty database named `eduvo_dev` with UTF-8 (`utf8mb4`) using **MySQL Workbench** or the `mysql` CLI:
+1. Confirm MySQL is installed and running as a Windows service (`mysql --version`).
+2. Create an empty database named `eduvo_dev` with UTF-8 (`utf8mb4`):
    ```sql
    CREATE DATABASE eduvo_dev
      CHARACTER SET utf8mb4
@@ -44,25 +70,20 @@ Phase 1 defines only the central multi-tenant identity foundation:
    ```powershell
    Copy-Item .env.example .env
    ```
-4. Edit `.env` and set `DATABASE_URL` with your **own local** MySQL user, password, host, port, and database name:
+4. Edit `.env` and set `DATABASE_URL` with your **own local** MySQL credentials:
    ```env
    DATABASE_URL=mysql://YOUR_LOCAL_USER:YOUR_LOCAL_PASSWORD@localhost:3306/eduvo_dev
    ```
-   Never commit `.env` to GitHub. (If your password contains special URL characters such as `@`, `#`, `/`, or `:`, URL-encode them.)
+   Never commit `.env` to GitHub. URL-encode special characters in passwords (`@`, `#`, `/`, `:`).
 5. Validate the Prisma schema and generate the client:
    ```powershell
    npm run prisma:validate
    npm run prisma:generate
    ```
-6. Create and apply the initial migration (when ready for Phase 2 database creation):
+6. Create and apply the migration:
    ```powershell
-   npm run prisma:migrate:dev -- --name init_identity_foundation
+   npm run prisma:migrate:dev -- --name init_eduvo_complete
    ```
-7. Inspect your local tables visually:
-   ```powershell
-   npm run prisma:studio
-   ```
-8. In staging/production, apply committed migrations with:
-   ```powershell
-   npm run prisma:migrate:deploy
-   ```
+7. Start the server (`npm run dev`), open `http://localhost:3000`, and complete the one-time **Initial setup** for Platform Super Admin.
+8. Inspect tables visually with `npm run prisma:studio`.
+9. In staging/production, apply committed migrations with `npm run prisma:migrate:deploy`.

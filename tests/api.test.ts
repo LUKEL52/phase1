@@ -77,17 +77,46 @@ describe('Phase 1 REST API contracts', () => {
     assert.equal(body.data.length, 8);
   });
 
-  it('fails closed with 501 on reserved /api/v1 domain endpoints', async () => {
-    for (const path of ['/api/v1/schools', '/api/v1/exams', '/api/v1/fees', '/api/v1/auth/login']) {
+  it('returns honest 503 DATABASE_NOT_CONFIGURED on auth login when MySQL is unset', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'user@example.edu.gh', password: 'Password123' }),
+    });
+    assert.equal(res.status, 503);
+    const body = (await res.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'DATABASE_NOT_CONFIGURED');
+  });
+
+  it('requires authentication on /api/v1/schools', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/schools`);
+    assert.equal(res.status, 401);
+    const body = (await res.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('requires authentication on all active Phase 3–6 domain endpoints', async () => {
+    for (const path of [
+      '/api/v1/classes/classes',
+      '/api/v1/students',
+      '/api/v1/teachers',
+      '/api/v1/parents',
+      '/api/v1/exams',
+      '/api/v1/fees/items',
+      '/api/v1/subscriptions/my-school',
+      '/api/v1/communications',
+      '/api/v1/sms/my-wallet',
+      '/api/v1/certificates',
+    ]) {
       const res = await fetch(`${baseUrl}${path}`);
-      assert.equal(res.status, 501, `Expected 501 for ${path}`);
+      assert.equal(res.status, 401, `Expected 401 for ${path}`);
       const body = (await res.json()) as { error: { code: string } };
-      assert.equal(body.error.code, 'NOT_IMPLEMENTED_PHASE_1');
+      assert.equal(body.error.code, 'AUTHENTICATION_REQUIRED');
     }
   });
 
   it('returns 400 INVALID_JSON on malformed JSON bodies', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/schools`, {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{invalid-json',

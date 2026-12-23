@@ -110,24 +110,52 @@ describe('Tenant isolation guard', () => {
     assert.equal(error?.code, 'TENANT_MEMBERSHIP_REQUIRED');
   });
 
-  it('rejects browser header attempting to override school_id', () => {
-    const { error } = runGuard({
-      headers: { 'x-school-id': SCHOOL_B },
-      auth: {
-        userId: 'user-1',
-        email: 'staff@example.edu.gh',
-        memberships: [],
-        activeMembership: {
-          id: 'mem-1',
-          userId: 'user-1',
-          schoolId: SCHOOL_A,
-          scope: 'school',
-          roleKeys: ['headteacher'],
-          status: 'active',
+  function makeMockAuth(
+    schoolId: string,
+    roleKeys: Array<'headteacher' | 'teacher' | 'parent_guardian'>,
+  ) {
+    const activeMembership = {
+      id: 'mem-1',
+      userId: 'user-1',
+      schoolId,
+      scope: 'school' as const,
+      roleKeys,
+      status: 'active' as const,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    return {
+      userId: 'user-1',
+      email: 'staff@example.edu.gh',
+      fullName: 'Staff Member',
+      sessionId: 'sess-1',
+      rawToken: 'tok-test',
+      memberships: [activeMembership],
+      activeMembership,
+      permissions: [],
+      resolved: {
+        sessionId: 'sess-1',
+        tokenHash: 'mock-token-hash',
+        user: {
+          id: 'user-1',
+          email: 'staff@example.edu.gh',
+          fullName: 'Staff Member',
+          isPlatformActive: true,
           createdAt: '2026-01-01T00:00:00Z',
           updatedAt: '2026-01-01T00:00:00Z',
         },
+        activeMembership,
+        memberships: [activeMembership],
+        permissions: [],
+        expiresAt: '2099-01-01T00:00:00Z',
       },
+    };
+  }
+
+  it('rejects browser header attempting to override school_id', () => {
+    const { error } = runGuard({
+      headers: { 'x-school-id': SCHOOL_B },
+      auth: makeMockAuth(SCHOOL_A, ['headteacher']),
     });
 
     assert.equal(error?.statusCode, 403);
@@ -137,21 +165,7 @@ describe('Tenant isolation guard', () => {
   it('rejects browser query parameter attempting to override school_id', () => {
     const { error } = runGuard({
       query: { school_id: SCHOOL_B },
-      auth: {
-        userId: 'user-1',
-        email: 'staff@example.edu.gh',
-        memberships: [],
-        activeMembership: {
-          id: 'mem-1',
-          userId: 'user-1',
-          schoolId: SCHOOL_A,
-          scope: 'school',
-          roleKeys: ['teacher'],
-          status: 'active',
-          createdAt: '2026-01-01T00:00:00Z',
-          updatedAt: '2026-01-01T00:00:00Z',
-        },
-      },
+      auth: makeMockAuth(SCHOOL_A, ['teacher']),
     });
 
     assert.equal(error?.statusCode, 403);
@@ -161,21 +175,7 @@ describe('Tenant isolation guard', () => {
   it('sets server-derived tenantContext when membership matches', () => {
     const { req, error } = runGuard({
       headers: { 'x-school-id': SCHOOL_A },
-      auth: {
-        userId: 'user-1',
-        email: 'staff@example.edu.gh',
-        memberships: [],
-        activeMembership: {
-          id: 'mem-1',
-          userId: 'user-1',
-          schoolId: SCHOOL_A,
-          scope: 'school',
-          roleKeys: ['teacher', 'parent_guardian'],
-          status: 'active',
-          createdAt: '2026-01-01T00:00:00Z',
-          updatedAt: '2026-01-01T00:00:00Z',
-        },
-      },
+      auth: makeMockAuth(SCHOOL_A, ['teacher', 'parent_guardian']),
     });
 
     assert.equal(error, null);

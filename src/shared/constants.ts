@@ -54,22 +54,22 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     order: 1,
     name: 'Authentication & User Management',
     category: 'Core Platform',
-    description: 'Verified user identities, password hashing contract, session management, and account recovery.',
+    description: 'Verified user identities, scrypt password hashing, hashed database sessions, and one-time Super Admin bootstrap.',
     tenantScoped: false,
     primaryPortals: ['super-admin', 'school-admin', 'teacher', 'parent'],
     targetPhase: 'Phase 2',
-    status: 'foundation_ready',
+    status: 'implemented',
   },
   {
     id: 'schools-tenants',
     order: 2,
     name: 'School & Tenant Management',
     category: 'Core Platform',
-    description: 'Manual Super Admin onboarding, unique school identifiers, tenant lifecycle, and verified server-side tenant context.',
+    description: 'Manual Super Admin onboarding, unique school identifiers, tenant lifecycle, school settings, and verified server-side tenant context.',
     tenantScoped: false,
     primaryPortals: ['super-admin', 'school-admin'],
     targetPhase: 'Phase 2',
-    status: 'foundation_ready',
+    status: 'implemented',
   },
   {
     id: 'rbac-permissions',
@@ -80,7 +80,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['super-admin', 'school-admin'],
     targetPhase: 'Phase 2',
-    status: 'foundation_ready',
+    status: 'implemented',
   },
   {
     id: 'students',
@@ -91,7 +91,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher', 'parent'],
     targetPhase: 'Phase 3',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'teachers',
@@ -102,7 +102,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher'],
     targetPhase: 'Phase 3',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'parents-guardians',
@@ -113,7 +113,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'parent'],
     targetPhase: 'Phase 3',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'classes-subjects',
@@ -124,7 +124,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher'],
     targetPhase: 'Phase 3',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'exams-results',
@@ -135,7 +135,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher', 'parent'],
     targetPhase: 'Phase 4',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'report-cards',
@@ -146,7 +146,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher', 'parent'],
     targetPhase: 'Phase 4',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'fees-payments',
@@ -157,7 +157,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'parent'],
     targetPhase: 'Phase 5',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'subscriptions',
@@ -168,7 +168,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: false,
     primaryPortals: ['super-admin', 'school-admin'],
     targetPhase: 'Phase 5',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'communications',
@@ -179,7 +179,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'teacher', 'parent'],
     targetPhase: 'Phase 6',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'sms-billing',
@@ -190,7 +190,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['super-admin', 'school-admin'],
     targetPhase: 'Phase 6',
-    status: 'planned',
+    status: 'implemented',
   },
   {
     id: 'certificates-awards',
@@ -201,7 +201,7 @@ export const DOMAIN_MODULES: DomainModuleSpec[] = [
     tenantScoped: true,
     primaryPortals: ['school-admin', 'parent'],
     targetPhase: 'Phase 6',
-    status: 'planned',
+    status: 'implemented',
   },
 ];
 

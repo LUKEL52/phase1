@@ -1,12 +1,12 @@
-import type { RoleKey, SchoolMembershipRef } from '../../../shared/types.ts';
+import { getPermissionsForRoles, rolesHavePermission, type PermissionKey } from '../../../shared/permissions.ts';
+import type { RoleKey, SchoolMembershipDto } from '../../../shared/types.ts';
 
 /**
- * Role-based access control (RBAC) architecture boundary.
- * Detailed per-module permission matrices will be finalized in Phase 2.
+ * Role-based access control (RBAC) helpers backed by the shared permission matrix.
  */
 
 export function hasRoleInMembership(
-  membership: SchoolMembershipRef | null,
+  membership: SchoolMembershipDto | null,
   roleKey: RoleKey,
 ): boolean {
   if (!membership || membership.status !== 'active') {
@@ -16,11 +16,30 @@ export function hasRoleInMembership(
 }
 
 export function canAccessPortal(
-  membership: SchoolMembershipRef | null,
-  allowedRoles: RoleKey[],
+  membership: SchoolMembershipDto | null,
+  allowedRoles: readonly RoleKey[],
 ): boolean {
   if (!membership || membership.status !== 'active') {
     return false;
   }
   return allowedRoles.some((role) => membership.roleKeys.includes(role));
+}
+
+export function hasPermission(
+  membership: SchoolMembershipDto | null,
+  permission: PermissionKey,
+): boolean {
+  if (!membership || membership.status !== 'active') {
+    return false;
+  }
+  return rolesHavePermission(membership.roleKeys, permission);
+}
+
+export function getMembershipPermissions(
+  membership: SchoolMembershipDto | null,
+): PermissionKey[] {
+  if (!membership || membership.status !== 'active') {
+    return [];
+  }
+  return getPermissionsForRoles(membership.roleKeys);
 }

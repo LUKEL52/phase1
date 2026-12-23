@@ -1,7 +1,6 @@
 /**
- * Shared domain types for EDUVO (Phase 1 Foundation).
- * These contracts are shared between the React frontend and Express backend
- * without importing any server-only dependencies or secrets.
+ * Shared domain types for EDUVO (Phase 2: Auth, Tenancy, Schools, RBAC, Audit).
+ * Shared between React frontend and Express backend without importing server-only code.
  */
 
 export type PortalId = 'super-admin' | 'school-admin' | 'teacher' | 'parent';
@@ -17,8 +16,10 @@ export type RoleKey =
   | 'parent_guardian';
 
 export type MembershipScope = 'platform' | 'school';
+export type MembershipStatus = 'invited' | 'active' | 'revoked';
+export type SchoolStatus = 'pending_activation' | 'active' | 'suspended';
 
-export type ModuleStatus = 'foundation_ready' | 'planned';
+export type ModuleStatus = 'foundation_ready' | 'implemented' | 'planned';
 
 export interface PortalDefinition {
   id: PortalId;
@@ -51,21 +52,20 @@ export interface RoleDefinition {
   multiMembershipAllowed: boolean;
 }
 
-/**
- * Multi-tenant identity model contracts prepared for Phase 2 database integration.
- * A single UserIdentity can hold multiple SchoolMemberships across schools or roles.
- */
-export interface SchoolIdentityRef {
+export interface SchoolRecordDto {
   id: string;
   code: string;
   name: string;
   region: string;
-  status: 'pending_activation' | 'active' | 'suspended';
+  contactEmail: string | null;
+  phone: string | null;
+  address: string | null;
+  status: SchoolStatus;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface UserIdentityRef {
+export interface UserIdentityDto {
   id: string;
   email: string;
   fullName: string;
@@ -74,15 +74,54 @@ export interface UserIdentityRef {
   updatedAt: string;
 }
 
-export interface SchoolMembershipRef {
+export interface SchoolMembershipDto {
   id: string;
   userId: string;
-  schoolId: string | null; // null only when scope === 'platform'
+  schoolId: string | null;
+  schoolName?: string | null;
+  schoolCode?: string | null;
   scope: MembershipScope;
   roleKeys: RoleKey[];
-  status: 'invited' | 'active' | 'revoked';
+  status: MembershipStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SchoolMembershipWithUserDto extends SchoolMembershipDto {
+  userEmail: string;
+  userFullName: string;
+}
+
+export interface AuthSessionDto {
+  user: UserIdentityDto;
+  activeMembership: SchoolMembershipDto | null;
+  memberships: SchoolMembershipDto[];
+  permissions: string[];
+  expiresAt: string;
+}
+
+export interface AuthTokenResponse {
+  token: string;
+  session: AuthSessionDto;
+}
+
+export interface BootstrapStatusDto {
+  databaseConfigured: boolean;
+  bootstrapAvailable: boolean;
+  message: string;
+}
+
+export interface AuditLogDto {
+  id: string;
+  actorUserId: string;
+  actorEmail?: string | null;
+  schoolId: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  metadata: Record<string, string | number | boolean | null> | null;
+  requestId: string | null;
+  createdAt: string;
 }
 
 export interface Phase1ChecklistItem {
@@ -97,12 +136,13 @@ export interface HealthCheckResponse {
   status: 'ok';
   service: string;
   environment: string;
-  phase: 'Phase 1 — Foundation';
+  phase: 'Phases 2–6 — Complete SaaS Platform';
   database: 'mysql';
   orm: 'prisma';
   databaseConfigured: boolean;
   databaseConnectionStatus: 'unconfigured' | 'not_checked';
   authConfigured: boolean;
+  smsConfigured?: boolean;
   storageProvider: string;
   timestamp: string;
 }
@@ -111,6 +151,7 @@ export interface ApiErrorPayload {
   error: {
     code: string;
     message: string;
+    fields?: Record<string, string>;
     requestId?: string;
   };
 }

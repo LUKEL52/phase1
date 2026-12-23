@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { APP_CONFIG } from '../config/appConfig.ts';
+import { useAuth } from '../context/AuthContext.tsx';
 import type { PortalId } from '../shared/types.ts';
 import { Button, EduvoLogo } from '../components/ui/index.ts';
 
@@ -8,6 +9,7 @@ export interface PortalSelectorProps {
 }
 
 export function PortalSelector({ onSelectPortal }: PortalSelectorProps) {
+  const { session, bootstrapStatus, openAuthModal } = useAuth();
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* 3-zone top bar */}
@@ -55,13 +57,36 @@ export function PortalSelector({ onSelectPortal }: PortalSelectorProps) {
             </button>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <Button
-              size="sm"
-              onClick={() => onSelectPortal('super-admin')}
-            >
-              Open workspace
-            </Button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {session ? (
+              <Button
+                size="sm"
+                onClick={() =>
+                  onSelectPortal(
+                    session.activeMembership?.scope === 'platform'
+                      ? 'super-admin'
+                      : session.activeMembership?.roleKeys.includes('parent_guardian') &&
+                          session.activeMembership.roleKeys.length === 1
+                        ? 'parent'
+                        : session.activeMembership?.roleKeys.includes('teacher') &&
+                            session.activeMembership.roleKeys.length === 1
+                          ? 'teacher'
+                          : 'school-admin',
+                  )
+                }
+              >
+                Open workspace
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() =>
+                  openAuthModal(bootstrapStatus?.bootstrapAvailable ? 'bootstrap' : 'login')
+                }
+              >
+                {bootstrapStatus?.bootstrapAvailable ? 'Initial setup' : 'Sign in'}
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -76,9 +101,9 @@ export function PortalSelector({ onSelectPortal }: PortalSelectorProps) {
               Structured foundation for four role-separated school portals.
             </h1>
             <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-              Review the responsive layout shells, modular architecture boundaries, and
-              reusable interface components prepared for EDUVO. Authentication and live
-              school records remain disabled until MySQL provisioning and Phase 2 sign-off.
+              Sign in with your EDUVO account to manage schools, tenant memberships, role
+              permissions, and audit logs. Once MySQL is connected in your environment, run the
+              one-time Platform Super Admin setup to onboard your first school.
             </p>
           </section>
 
